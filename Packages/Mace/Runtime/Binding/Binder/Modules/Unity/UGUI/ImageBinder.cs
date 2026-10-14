@@ -15,11 +15,13 @@ namespace Mace
         [SerializeField] private bool useImageNativeSize;
 
         private Image imageComponent;
+        private Sprite defaultSprite;
 
         protected override void Awake()
         {
             base.Awake();
             imageComponent = GetComponent<Image>();
+            defaultSprite = imageComponent.sprite;
             RegisterVariable<Sprite>(sourceImage).OnChanged(HandleSourceImageChange);
             RegisterVariable<float>(fillAmount).OnChanged(HandleFillAmountChange);
         }
@@ -31,7 +33,8 @@ namespace Mace
 
         private void HandleSourceImageChange(Sprite newValue)
         {
-            imageComponent.overrideSprite = newValue;
+            // A missing value restores the authored sprite.
+            imageComponent.sprite = newValue != null ? newValue : defaultSprite;
             if (useImageNativeSize)
             {
                 imageComponent.SetNativeSize();
