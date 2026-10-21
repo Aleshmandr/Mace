@@ -22,10 +22,12 @@ namespace Mace
         [SerializeField] private FocusScrollAnimationPlaybackMode focusScrollAnimationPlaybackMode;
         [SerializeField, Min(0f)] private float focusScrollSpeed;
         private ScrollRect scrollRect;
+        private RectTransform focusedChild;
         private Vector2 focusAnimationTargetPosition;
         private Vector2 lastProgrammaticPosition;
         private bool isBindingInitialNotification;
         private bool isFocusAnimationPlaying;
+        private bool isRefocusPending;
         private bool hasProgrammaticPositionChange;
 
         private enum NothingSelectedBehaviorMode : byte
@@ -57,7 +59,7 @@ namespace Mace
 
         protected override void OnDisable()
         {
-            CancelFocusAnimation();
+            ReleaseFocus();
             scrollRect.onValueChanged.RemoveListener(OnScrollRectValueChanged);
             base.OnDisable();
         }
@@ -82,30 +84,67 @@ namespace Mace
             SetContentPosition(newPosition);
         }
 
+        // Runs after the scroll rect's own LateUpdate, so a reapplied focus also stops its elastic return.
+        private void LateUpdate()
+        {
+            if (!isRefocusPending)
+            {
+                return;
+            }
+
+            isRefocusPending = false;
+            if (focusedChild == null || focusedChild.parent != scrollRect.content)
+            {
+                focusedChild = null;
+                return;
+            }
+
+            Vector2 targetPosition = scrollRect.GetFocusOnChildContentPosition(focusedChild, focusMargin, focusPointOffset);
+            if (isFocusAnimationPlaying)
+            {
+                focusAnimationTargetPosition = targetPosition;
+                return;
+            }
+
+            scrollRect.StopMovement();
+            SetContentPosition(targetPosition);
+        }
+
+        // The view can keep resizing after a focus, for example during an opening animation, so the focus is reapplied
+        // until the player scrolls.
+        private void OnRectTransformDimensionsChange()
+        {
+            if (focusedChild != null)
+            {
+                isRefocusPending = true;
+            }
+        }
+
         public void OnPointerDown(PointerEventData eventData)
         {
-            CancelFocusAnimation();
+            ReleaseFocus();
         }
 
         public void OnInitializePotentialDrag(PointerEventData eventData)
         {
-            CancelFocusAnimation();
+            ReleaseFocus();
         }
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            CancelFocusAnimation();
+            ReleaseFocus();
         }
 
         public void OnScroll(PointerEventData eventData)
         {
-            CancelFocusAnimation();
+            ReleaseFocus();
         }
 
         private void OnItemChanged(object itemViewModel)
         {
             if (!TryFocusOnItem(itemViewModel))
             {
+                focusedChild = null;
                 ResetScrollIfNeeded();
             }
         }
@@ -140,6 +179,7 @@ namespace Mace
                 return;
             }
 
+            focusedChild = child;
             scrollRect.StopMovement();
             Vector2 targetPosition = scrollRect.GetFocusOnChildContentPosition(child, focusMargin, focusPointOffset);
             if (!ShouldAnimateFocus())
@@ -205,6 +245,14 @@ namespace Mace
 
             isFocusAnimationPlaying = false;
             scrollRect.StopMovement();
+        }
+
+        // The player owns the scroll position from now on, so resizes no longer refocus.
+        private void ReleaseFocus()
+        {
+            focusedChild = null;
+            isRefocusPending = false;
+            CancelFocusAnimation();
         }
 
         private void SetContentPosition(Vector2 position)
