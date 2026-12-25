@@ -296,7 +296,12 @@
 
 		 public static string GetUniqueId(this SerializedProperty property)
 		 {
-			 return $"{property.serializedObject.targetObject.GetInstanceID().ToString()}{property.propertyPath}";
+#if UNITY_6000_4_OR_NEWER
+			 var targetId = property.serializedObject.targetObject.GetEntityId();
+#else
+			 var targetId = property.serializedObject.targetObject.GetInstanceID();
+#endif
+			 return $"{targetId}{property.propertyPath}";
 		 }
 	 }
  }

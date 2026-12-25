@@ -52,7 +52,7 @@ namespace Mace.Editor
 
 		private void SetupCache(SerializedProperty property)
 		{
-			string id = $"{property.serializedObject.targetObject.GetInstanceID().ToString()}{property.propertyPath}";
+			string id = property.GetUniqueId();
 
 			if (CacheMap.TryGetValue(id, out cache) == false)
 			{

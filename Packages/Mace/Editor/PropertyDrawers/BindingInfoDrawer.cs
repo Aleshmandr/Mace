@@ -203,7 +203,7 @@ namespace Mace.Editor
 
 		private void SetupCache(SerializedProperty property)
 		{
-			string cacheId = $"{property.serializedObject.targetObject.GetInstanceID().ToString()}{property.propertyPath}";
+			string cacheId = property.GetUniqueId();
 
 			CacheMap.TryGetValue(cacheId, out cache);
 
