@@ -11,6 +11,9 @@ namespace Mace
         protected readonly BindingInfo bindingInfo;
         protected readonly Component viewModel;
 
+        private ViewModelComponent observedContainer;
+        private bool hasProperty;
+
         public Binding(BindingInfo bindingInfo, Component viewModel)
         {
             this.bindingInfo = bindingInfo;
@@ -31,12 +34,9 @@ namespace Mace
 
         public void Unbind()
         {
+            StopObservingContainer();
+            hasProperty = false;
             UnbindProperty();
-
-            if (bindingInfo.ViewModelContainer)
-            {
-                bindingInfo.ViewModelContainer.ViewModelChanged -= OnViewModelChanged;
-            }
         }
 
         protected abstract Type GetBindingType();
@@ -44,6 +44,12 @@ namespace Mace
         protected abstract void BindProperty(object property);
 
         protected abstract void UnbindProperty();
+
+        // Unsubscribes from the property and leaves the exposed value as it is.
+        protected virtual void ReleaseProperty()
+        {
+            UnbindProperty();
+        }
 
         protected virtual void BindConstant(BindingInfo info)
         {
@@ -56,28 +62,68 @@ namespace Mace
 
         private void BindProperty()
         {
+            StopObservingContainer();
+            object property = FindProperty();
+
+            if (property != null)
+            {
+                // Still bound when the value being bound switches on the object of this binding, which binds again from its
+                // OnEnable. The listeners do not hear that the value is gone: one that hides the object on Cleared would
+                // switch it off and on without end.
+                if (hasProperty)
+                {
+                    ReleaseProperty();
+                }
+
+                hasProperty = true;
+                BindProperty(property);
+            }
+            else if (hasProperty)
+            {
+                hasProperty = false;
+                UnbindProperty();
+            }
+
+            ObserveContainer();
+        }
+
+        private object FindProperty()
+        {
             if (HasToBeDynamicallyBound())
             {
                 bindingInfo.ViewModelContainer = ViewModelComponentTree.FindBindableComponent(bindingInfo.Path, GetBindingType(), viewModel.transform);
             }
 
-            if (bindingInfo.ViewModelContainer)
+            if (!bindingInfo.ViewModelContainer || bindingInfo.ViewModelContainer.ViewModel == null)
             {
-                if (bindingInfo.ViewModelContainer.ViewModel != null)
-                {
-                    object value = ViewModelComponentTree.Bind(bindingInfo.Path, bindingInfo.ViewModelContainer);
+                return null;
+            }
 
-                    if (value != null)
-                    {
-                        BindProperty(value);
-                    }
-                    else
-                    {
-                        Debug.LogError($"Property \"{bindingInfo.Path}\" not found in {bindingInfo.ViewModelContainer.ViewModel.GetType()} class.", viewModel);
-                    }
-                }
+            object property = ViewModelComponentTree.Bind(bindingInfo.Path, bindingInfo.ViewModelContainer);
 
-                bindingInfo.ViewModelContainer.ViewModelChanged += OnViewModelChanged;
+            if (property == null)
+            {
+                Debug.LogError($"Property \"{bindingInfo.Path}\" not found in {bindingInfo.ViewModelContainer.ViewModel.GetType()} class.", viewModel);
+            }
+
+            return property;
+        }
+
+        private void ObserveContainer()
+        {
+            if (ReferenceEquals(observedContainer, null) && bindingInfo.ViewModelContainer)
+            {
+                observedContainer = bindingInfo.ViewModelContainer;
+                observedContainer.ViewModelChanged += OnViewModelChanged;
+            }
+        }
+
+        private void StopObservingContainer()
+        {
+            if (!ReferenceEquals(observedContainer, null))
+            {
+                observedContainer.ViewModelChanged -= OnViewModelChanged;
+                observedContainer = null;
             }
         }
 
@@ -88,8 +134,20 @@ namespace Mace
 
         private void OnViewModelChanged(object sender, IViewModel lastViewModel, IViewModel newViewModel)
         {
+            // Unsubscribing does not stop an event that is already being raised: a listener before this one may have
+            // switched off the object of this binding, and with it the binding.
+            if (!ReferenceEquals(sender, observedContainer))
+            {
+                return;
+            }
+
             Unbind();
-            Bind();
+
+            // Operators release nothing when they are destroyed, so the owner may be gone by now.
+            if (viewModel)
+            {
+                Bind();
+            }
         }
     }
 }

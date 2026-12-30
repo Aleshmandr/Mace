@@ -44,10 +44,18 @@ namespace Mace
 		{
 			if (boundProperty != null)
 			{
+				ReleaseProperty();
+				canExecuteSource.Value = false;
+			}
+		}
+
+		protected override void ReleaseProperty()
+		{
+			if (boundProperty != null)
+			{
 				boundProperty.CanExecute.Changed -= OnCanExecuteChanged;
 				boundProperty.CanExecute.Cleared -= OnCanExecuteCleared;
 				boundProperty = null;
-				canExecuteSource.Value = false;
 			}
 		}
 
@@ -124,10 +132,18 @@ namespace Mace
 		{
 			if (boundProperty != null)
 			{
+				ReleaseProperty();
+				canExecuteSource.Value = false;
+			}
+		}
+
+		protected override void ReleaseProperty()
+		{
+			if (boundProperty != null)
+			{
 				boundProperty.CanExecute.Changed -= OnCanExecuteChanged;
 				boundProperty.CanExecute.Cleared -= OnCanExecuteCleared;
 				boundProperty = null;
-				canExecuteSource.Value = false;
 			}
 		}
 

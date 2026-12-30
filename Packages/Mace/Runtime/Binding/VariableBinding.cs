@@ -57,14 +57,18 @@ namespace Mace
 
 		protected override void UnbindProperty()
 		{
+			ReleaseProperty();
+			exposedProperty.Clear();
+		}
+
+		protected override void ReleaseProperty()
+		{
 			if (boundProperty != null)
 			{
 				boundProperty.Changed -= OnBoundPropertyChanged;
 				boundProperty.Cleared -= OnBoundPropertyCleared;
 				boundProperty = null;
 			}
-
-			exposedProperty.Clear();
 		}
 
 		protected override void BindConstant(BindingInfo info)
@@ -111,6 +115,10 @@ namespace Mace
 			if (boundProperty.HasValue)
 			{
 				OnBoundPropertyChanged(boundProperty.Value);
+			}
+			else if (exposedProperty.HasValue)
+			{
+				exposedProperty.Clear();
 			}
 		}
 

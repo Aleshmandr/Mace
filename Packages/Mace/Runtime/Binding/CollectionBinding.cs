@@ -52,6 +52,15 @@ namespace Mace
 		{
 			if (boundProperty != null)
 			{
+				ReleaseProperty();
+				exposedProperty.Clear();
+			}
+		}
+
+		protected override void ReleaseProperty()
+		{
+			if (boundProperty != null)
+			{
 				boundProperty.Reset -= OnBoundPropertyReset;
 				boundProperty.ItemAdded -= OnBoundPropertyItemAdded;
 				boundProperty.ItemMoved -= OnBoundPropertyItemMoved;
@@ -60,7 +69,6 @@ namespace Mace
 				boundProperty.Changed -= OnBoundPropertyChanged;
 
 				boundProperty = null;
-				exposedProperty.Clear();
 			}
 		}
 
